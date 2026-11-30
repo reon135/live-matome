@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Threadsで収益化する流れ</title>
+</head>
+<body>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<style>
+/* layout: 紙面風の1カラム記事。上に固定ヘッダー(進捗バー付き)、右から目次ドロワー。2〜3行ごとの塊で余白を取る */
+:root{
+  color-scheme:light;
+  --bg:#ffffff; --paper:#ffffff; --fg:#1b2230; --muted:#5a6475; --line:#e3e7ee;
+  --tint:#f4f7fb; --accent:#1c4fc4; --mk:rgba(255,224,0,.7); --ul:#1b2230;
+  --red:#d42a3c; --bgh:#e3edff; --bgh-fg:#123a8f;
+  --hdr:rgba(255,255,255,.96); --shadow:0 8px 28px rgba(20,30,60,.16);
+  --fs:16.5px; --hh:56px;
+  --f-display:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+  --f-body:"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:var(--fs);line-height:1.9;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--hdr)}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--hdr);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;gap:6px;max-width:720px;margin:0 auto;height:var(--hh);padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+.tbtn{flex:none;min-width:40px;height:40px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--paper);font-family:var(--f-display);font-weight:700;font-size:.82rem;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.tbtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.now{flex:1;min-width:0;line-height:1.3;padding:0 4px}
+.now b{display:block;font-family:var(--f-display);font-weight:800;font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now small{display:block;font-size:.68rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{position:absolute;left:0;right:0;bottom:-1px;height:3px;background:transparent}
+.bar i{display:block;height:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0)}
+
+/* hero */
+.hero{background:#fff;color:var(--fg);border-bottom:1px solid var(--line)}
+.hero-in{max-width:720px;margin:0 auto;padding-block:40px 30px;padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+.hero .eb{font-family:var(--f-display);font-weight:700;font-size:.78rem;letter-spacing:.16em;color:var(--accent)}
+.hero h1{font-family:var(--f-display);font-weight:900;font-size:clamp(1.65rem,7vw,2.5rem);line-height:1.4;margin:.6em 0 .7em;text-wrap:balance}
+.hero h1 em{font-style:normal;background:linear-gradient(transparent 58%,var(--mk) 58%)}
+.hero .lead{margin:0 0 1.2em;font-size:.92rem;line-height:1.85;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 26px;padding:0;list-style:none}
+.meta li{font-size:.74rem;padding:3px 10px;border:1px solid var(--line);background:var(--tint);border-radius:99px}
+.keys-l{font-family:var(--f-display);font-weight:700;font-size:.8rem;margin:0 0 8px}
+.keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.key{display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px 10px 11px;background:var(--tint);border:1px solid var(--line);border-radius:6px;color:var(--fg)}
+.key small{font-size:.68rem;color:var(--accent);font-family:var(--f-display);font-weight:700;letter-spacing:.08em}
+.key b{font-family:var(--f-display);font-weight:900;font-size:1.05rem;line-height:1.3}
+.key span{font-size:.7rem;line-height:1.5;color:var(--muted)}
+
+/* paper */
+.paper{max-width:720px;margin:0 auto;background:var(--paper);padding-block:8px 40px;padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+@media (min-width:760px){.paper{border-inline:1px solid var(--line)}}
+.toc{padding-top:34px}
+.toc h2{font-family:var(--f-display);font-weight:900;font-size:1.2rem;margin:0 0 .6em}
+.toc ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.toc li button{display:flex;gap:12px;align-items:baseline;width:100%;text-align:left;padding:11px 2px;background:none;border:0;border-bottom:1px solid var(--line);min-height:44px}
+.tn{font-family:var(--f-display);font-weight:900;color:var(--accent);font-size:.9rem;font-variant-numeric:tabular-nums}
+.tt{font-weight:500;font-size:.93rem;line-height:1.6}
+.toc li button:hover .tt{text-decoration:underline}
+
+.chap{padding-top:3.4rem;scroll-margin-top:calc(var(--hh) + env(safe-area-inset-top,0px) + 6px)}
+.chead{margin-bottom:1.6em;padding-bottom:.9em;border-bottom:1px solid var(--line)}
+.eyebrow{font-family:var(--f-display);font-weight:700;font-size:.74rem;letter-spacing:.2em;color:var(--accent)}
+.chap h2{font-family:var(--f-display);font-weight:900;font-size:calc(var(--fs)*1.5);line-height:1.45;margin:.25em 0 0;text-wrap:balance}
+.chap h3{font-family:var(--f-display);font-weight:800;font-size:calc(var(--fs)*1.16);line-height:1.55;margin:2.8em 0 1em;text-wrap:balance;scroll-margin-top:calc(var(--hh) + env(safe-area-inset-top,0px) + 6px)}
+.chap h3::before{content:"▶ ";color:var(--accent);font-size:.8em}
+.chap p{margin:0 0 1.55em;line-height:2.05;letter-spacing:.02em;overflow-wrap:anywhere}
+
+/* emphasis */
+.mk{color:inherit;font-weight:700;background:linear-gradient(transparent 56%,var(--mk) 56%) no-repeat 0 0/100% 100%;transition:background-size .9s ease;-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 .08em}
+.mk.pend{background-size:0% 100%}
+.ul{text-decoration:underline;text-decoration-color:var(--ul);text-decoration-thickness:2px;text-underline-offset:.28em;font-weight:500}
+.rd{color:var(--red);font-weight:700}
+.bg{background:var(--bgh);color:var(--bgh-fg);font-weight:700;padding:.02em .4em;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+.chap p.big{font-family:var(--f-display);font-weight:900;font-size:calc(var(--fs)*1.3);line-height:1.6;margin:2.2em 0;padding:.95em 0 .85em;border-top:3px solid var(--accent);border-bottom:1px solid var(--line);text-wrap:balance;letter-spacing:.01em}
+.callout{margin:1.9em 0;padding:1em 1.1em .5em;background:var(--tint);border:1px solid var(--line);border-radius:6px}
+.callout p{margin:0 0 .9em !important;font-size:.96em;line-height:1.9 !important}
+.co-label{font-family:var(--f-display);font-weight:800;color:var(--accent);margin-bottom:.5em}
+.cards{display:grid;gap:10px;margin:1.7em 0}
+.card{display:flex;gap:14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:6px;background:var(--paper)}
+.cnum{flex:none;min-width:3rem;text-align:center;font-family:var(--f-display);font-weight:900;font-size:1.7rem;line-height:1;color:var(--accent)}
+.cnum.s{font-size:.95rem;line-height:1.3}
+.card div{display:flex;flex-direction:column;min-width:0;line-height:1.55}
+.card b{font-family:var(--f-display);font-weight:800;font-size:1.02em}
+.card span:not(.cnum){font-size:.84em;color:var(--muted);line-height:1.7}
+.flow{list-style:none;margin:1.9em 0;padding:0}
+.flow li{position:relative;padding:.75em 1em;background:var(--tint);border:1px solid var(--line);border-radius:6px;font-size:.95em;line-height:1.7}
+.flow li+li{margin-top:28px}
+.flow li+li::before{content:"▼";position:absolute;left:1.1em;top:-24px;color:var(--accent);font-size:.8em}
+.tbl{overflow-x:auto;margin:1.9em 0;border:1px solid var(--line);border-radius:6px}
+.tbl table{border-collapse:collapse;width:100%;min-width:430px;font-size:.88em;line-height:1.6}
+.tbl th{background:var(--tint);text-align:left;font-family:var(--f-display);font-weight:800;color:var(--accent)}
+.tbl th,.tbl td{padding:.7em .9em;border-bottom:1px solid var(--line)}
+.tbl tr:last-child td{border-bottom:0}
+.next{display:flex;flex-direction:column;gap:2px;width:100%;margin-top:3rem;padding:.9em 1.1em;text-align:left;background:var(--tint);border:1px solid var(--line);border-radius:6px}
+.next span{font-size:.74rem;color:var(--accent);font-family:var(--f-display);font-weight:700;letter-spacing:.06em}
+.next b{font-family:var(--f-display);font-weight:800;line-height:1.5}
+.end{margin-top:3.6rem;padding-top:1.4rem;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px}
+.end .tbtn{height:44px;padding:0 16px}
+
+/* drawer */
+.ov{position:fixed;inset:0;z-index:40;background:rgba(5,10,25,.5);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+.ov.on{opacity:1;visibility:visible}
+.drawer{position:fixed;top:0;bottom:0;right:0;z-index:50;width:min(88vw,380px);background:var(--paper);border-left:1px solid var(--line);box-shadow:var(--shadow);transform:translateX(102%);visibility:hidden;transition:transform .28s ease,visibility .28s;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.drawer.on{transform:none;visibility:visible}
+.d-head{display:flex;align-items:center;justify-content:space-between;padding:12px 8px 10px 18px;border-bottom:1px solid var(--line)}
+.d-head b{font-family:var(--f-display);font-weight:900;font-size:1.05rem}
+.d-body{overflow-y:auto;flex:1;padding:6px max(12px,env(safe-area-inset-right,0px)) 24px 12px;overscroll-behavior:contain}
+.d-body ul{list-style:none;margin:0;padding:0}
+.chb{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;padding:10px 8px;background:none;border:0;border-radius:6px;min-height:44px}
+.chb .tt{font-weight:700;font-size:.9rem}
+.subs{margin:0 0 6px 34px !important;border-left:1px solid var(--line)}
+.sub{display:block;width:100%;text-align:left;padding:6px 10px;background:none;border:0;font-size:.8rem;color:var(--muted);line-height:1.5;min-height:34px}
+li.active>.chb{background:var(--bgh);color:var(--bgh-fg)}
+li.active>.chb .tn{color:inherit}
+
+/* floating */
+.fab{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:25;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:var(--paper);box-shadow:var(--shadow);display:grid;place-items:center;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .25s,transform .25s,visibility .25s}
+.fab.on{opacity:1;visibility:visible;transform:none}
+.fab svg{width:20px;height:20px;fill:none;stroke:var(--fg);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.resume{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:35;width:min(calc(100vw - 32px),420px);transform:translate(-50%,20px);opacity:0;visibility:hidden;transition:opacity .3s,transform .3s,visibility .3s;background:var(--paper);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;box-shadow:var(--shadow);font-size:.85rem;line-height:1.6}
+.resume.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.resume p{margin:0 0 8px}
+.resume div{display:flex;gap:8px}
+.resume button{flex:1;min-height:40px;border-radius:6px;border:1px solid var(--line);background:var(--paper);font-weight:700;font-size:.82rem}
+.resume button.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms !important}.mk{transition:none}}
+</style>
+
+<header class="top" id="top">
+  <div class="top-in">
+    <button class="tbtn" type="button" id="openToc" aria-label="目次を開く"><svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg>目次</button>
+    <div class="now"><b id="nowTitle">Threadsで収益化する流れ</b><small id="nowSub">約8分で読めます</small></div>
+    <button class="tbtn" type="button" id="fsDown" aria-label="文字を小さくする">A−</button>
+    <button class="tbtn" type="button" id="fsUp" aria-label="文字を大きくする">A＋</button>
+  </div>
+  <div class="bar"><i id="barFill"></i></div>
+</header>
+
+<section class="hero">
+  <div class="hero-in">
+    <div class="eb">オープンチャットライブ 1時間台本</div>
+    <h1>Threadsで<em>収益化</em>する<br>5ステップの全体像</h1>
+    <p class="lead">コミュニティの方針から、Threadsで収益化する5つのステップまで。ライブで話した内容を、スマホで読みやすい形にまとめました。</p>
+    <ul class="meta"><li>約8分で読めます</li><li>全10章</li><li>スマホで読みやすい記事形式</li></ul>
+    <p class="keys-l">▼ この記事のポイント（タップでその章へ）</p>
+    <div class="keys">
+      <button class="key" type="button" data-go="c4"><small>STEP1</small><b>解決範囲</b><span>市場・悩み・約束</span></button>
+      <button class="key" type="button" data-go="c6"><small>STEP3</small><b>リーチ</b><span>投稿の型7つ</span></button>
+      <button class="key" type="button" data-go="c7"><small>STEP4</small><b>リード</b><span>集めて育てる</span></button>
+      <button class="key" type="button" data-go="c8"><small>STEP5</small><b>商品づくり</b><span>販売場所とローンチ</span></button>
+    </div>
+  </div>
+  </section>
+
+<main class="paper" id="paper">
+  <nav class="toc" id="toc" aria-label="目次">
+    <h2>【目次】</h2>
+    <ol>
+<li><button type="button" data-go="c1"><span class="tn">01</span><span class="tt">今日の流れ</span></button></li>
+<li><button type="button" data-go="c2"><span class="tn">02</span><span class="tt">コミュニティについて</span></button></li>
+<li><button type="button" data-go="c3"><span class="tn">03</span><span class="tt">Threadsで収益化する5つのステップ</span></button></li>
+<li><button type="button" data-go="c4"><span class="tn">04</span><span class="tt">STEP1　解決範囲を決める（市場・悩み・約束）</span></button></li>
+<li><button type="button" data-go="c5"><span class="tn">05</span><span class="tt">STEP2　プロフィールを作り、初回の投稿をする</span></button></li>
+<li><button type="button" data-go="c6"><span class="tn">06</span><span class="tt">STEP3　リーチを増やし、伸びない時は原因を切り分ける</span></button></li>
+<li><button type="button" data-go="c7"><span class="tn">07</span><span class="tt">STEP4　リードを集めて育てる</span></button></li>
+<li><button type="button" data-go="c8"><span class="tn">08</span><span class="tt">STEP5　集客しながら商品を作る</span></button></li>
+<li><button type="button" data-go="c9"><span class="tn">09</span><span class="tt">補足　単価について</span></button></li>
+<li><button type="button" data-go="c10"><span class="tn">10</span><span class="tt">このあとの時間</span></button></li>
+    </ol>
+  </nav>
+
+<section class="chap" id="c1" data-title="今日の流れ">
+<header class="chead"><span class="eyebrow">CHAPTER 01</span><h2>今日の流れ</h2></header>
+<p>今回は、1時間のオープンチャットライブで話す内容をまとめています。</p>
+<p>コミュニティの紹介から、Threadsで収益化する具体的な流れまでを順番にお話しします。</p>
+<ol class="flow"><li>コミュニティについて</li><li>Threadsの収益化方法</li><li>自動化について</li><li>質問コーナー</li><li>フリートーク（話したい人と直接話す時間）</li></ol>
+<p class="big">Threadsでの収益化は、それほど難しくありません</p>
+<button class="next" type="button" data-go="c2"><span>次の章 ▶</span><b>コミュニティについて</b></button>
+</section>
+<section class="chap" id="c2" data-title="コミュニティについて">
+<header class="chead"><span class="eyebrow">CHAPTER 02</span><h2>コミュニティについて</h2></header>
+<h3 id="c2-1" data-sub="方針">方針</h3>
+<p>コミュニティの方針は、4つです。基本は楽しく、自由にいきます。</p>
+<div class="cards"><div class="card"><span class="cnum">1</span><div><b>基本は楽しく、自由に</b><span>肩の力を抜いて参加してください</span></div></div><div class="card"><span class="cnum">2</span><div><b>成果報告は積極的に</b><span>報告が増えるほど、みんなの参考になります</span></div></div><div class="card"><span class="cnum">3</span><div><b>積極的な人にはどんどん還元</b><span>動いてくれた人には、しっかり返していきます</span></div></div><div class="card"><span class="cnum">4</span><div><b>コミュニティ内の情報は外部公開禁止</b><span>競合に情報を漏らさないため、このコミュニティを作りました</span></div></div></div>
+<h3 id="c2-2" data-sub="コミュニティガイドの場所">コミュニティガイドの場所</h3>
+<p>ガイドは、掲示板とオープンチャットのノートに掲載しています。</p>
+<aside class="callout"><div class="co-label">【ご注意】</div><p>現在は無料で運営しているため、反応がまったくない人は退会の対象になります</p></aside>
+<h3 id="c2-3" data-sub="商品・サービスの宣伝">商品・サービスの宣伝</h3>
+<p>自分のサービスの宣伝は、OKです。</p>
+<aside class="callout"><div class="co-label">【ご注意】</div><p>個人間のサービスのトラブルにおいては、レオは責任の範囲外です。レオは関与しません</p></aside>
+<h3 id="c2-4" data-sub="今後のコミュニティ特典">今後のコミュニティ特典</h3>
+<div class="cards"><div class="card"><span class="cnum">1</span><div><b>アプリの使用権</b><span>レオが作成したアプリを使えます</span></div></div><div class="card"><span class="cnum">2</span><div><b>自動化の特典やアプリ</b><span>自動化のための特典を用意します</span></div></div><div class="card"><span class="cnum">3</span><div><b>添削・セミナー</b><span>不定期で開催します</span></div></div><div class="card"><span class="cnum">4</span><div><b>優先アドバイス</b><span>アクティブな人へ、優先的にアドバイスします</span></div></div><div class="card"><span class="cnum">5</span><div><b>限定の定期記事</b><span>コミュニティ限定で配信します</span></div></div></div>
+<p>コミュニティ限定で渡すアプリは、これまでの経験をもとに作る、ここでしか手に入らないものです。</p>
+<p>僕の自動化の方法を、誰でも再現できる形にします。数クリックで、<mark class="mk">投稿と商品が完成する</mark>ところまで仕上げていきます。</p>
+<h3 id="c2-5" data-sub="レオからのお願い">レオからのお願い</h3>
+<aside class="callout"><div class="co-label">【お願い】</div><p>今後、このコミュニティの有料化や、新しいコンテンツの公開を予定しています。その際に、宣伝や紹介をしてもらえると、とても嬉しいです</p></aside>
+<button class="next" type="button" data-go="c3"><span>次の章 ▶</span><b>Threadsで収益化する5つのステップ</b></button>
+</section>
+<section class="chap" id="c3" data-title="Threadsで収益化する5つのステップ">
+<header class="chead"><span class="eyebrow">CHAPTER 03</span><h2>Threadsで収益化する5つのステップ</h2></header>
+<p>Threadsでの収益化は、それほど難しくありません。全体は5つのステップです。</p>
+<ol class="flow"><li>解決範囲を決める（市場・悩み・約束）</li><li>プロフィールを作り、初回の投稿をする</li><li>リーチを増やし、伸びない時は原因を切り分ける</li><li>リードを集めて育てる</li><li>集客しながら商品を作る</li></ol>
+<p>順番に見ていきます。</p>
+<button class="next" type="button" data-go="c4"><span>次の章 ▶</span><b>STEP1　解決範囲を決める（市場・悩み・約束）</b></button>
+</section>
+<section class="chap" id="c4" data-title="STEP1　解決範囲を決める（市場・悩み・約束）">
+<header class="chead"><span class="eyebrow">CHAPTER 04</span><h2>STEP1　解決範囲を決める（市場・悩み・約束）</h2></header>
+<p>本能に関わるか、緊急性が高いか。そこから「お金を払ってもらえるか」を考え、約束をどこまで果たすかを決める作業です。</p>
+<p>やることはシンプルです。</p>
+<p>本能に関わるテーマを選び、その中で緊急性の高い悩みを絞り込み、解決範囲を決めるだけです。</p>
+<h3 id="c4-1" data-sub="わかりやすい例">わかりやすい例</h3>
+<div class="tbl"><table><tr><th>ジャンル</th><th>広いテーマ</th><th>絞り込んだテーマ</th></tr><tr><td>旅行系</td><td>カップル向け</td><td><mark class="mk">家族向け</mark></td></tr><tr><td>心理系</td><td>うつ・HSP</td><td><mark class="mk">目標達成</mark></td></tr><tr><td>恋愛系</td><td>復縁</td><td><mark class="mk">結婚や不倫調査</mark></td></tr></table></div>
+<h3 id="c4-2" data-sub="本能ジャンル以外は、時期で需要を読む">本能ジャンル以外は、時期で需要を読む</h3>
+<div class="tbl"><table><tr><th>時期</th><th>需要が高いテーマ</th></tr><tr><td>12月</td><td>恋愛の需要がピーク</td></tr><tr><td>1〜3月</td><td>節税</td></tr></table></div>
+<h3 id="c4-3" data-sub="ポイント">ポイント</h3>
+<div class="cards"><div class="card"><span class="cnum">1</span><div><b>ギャップの埋め方を売る商売</b><span>現状と理想の間にあるギャップを埋める方法が、そのまま商品になります</span></div></div><div class="card"><span class="cnum">2</span><div><b>不の解消への対価</b><span>相手が困っていること、嫌なことを解消できると売れやすくなります</span></div></div><div class="card"><span class="cnum">3</span><div><b>相手の「解決したい」が先</b><span>自分の「好き」より先に、相手の「これを解決したい」を決めます</span></div></div><div class="card"><span class="cnum">4</span><div><b>約束は1文</b><span>「誰が、何を、どこまでできるようになるか」で書きます</span></div></div><div class="card"><span class="cnum">5</span><div><b>市場の選び方</b><span>自分がすでに知識と経験を持ち、お金を払ってでも解決したい人がいる分野から選びます</span></div></div><div class="card"><span class="cnum">6</span><div><b>先に決まるのは需要の側</b><span>誰のどんな悩みかが決まってから、商品が決まります</span></div></div></div>
+<p>ジャンルやコンセプトの名前は、決めたあとで自然につくものです。</p>
+<button class="next" type="button" data-go="c5"><span>次の章 ▶</span><b>STEP2　プロフィールを作り、初回の投稿をする</b></button>
+</section>
+<section class="chap" id="c5" data-title="STEP2　プロフィールを作り、初回の投稿をする">
+<header class="chead"><span class="eyebrow">CHAPTER 05</span><h2>STEP2　プロフィールを作り、初回の投稿をする</h2></header>
+<h3 id="c5-1" data-sub="アカウント作成時の注意">アカウント作成時の注意</h3>
+<p>新しくアカウントを作る時は、新しいFacebookページを作ってアカウントセンターに登録しないと、「新しいスレッド」の表示が出ないことがあります。</p>
+<h3 id="c5-2" data-sub="設定のコツ">設定のコツ</h3>
+<div class="cards"><div class="card"><span class="cnum">1</span><div><b>名前とアイコン</b><span>名前は呼びやすく、アイコンはシンプルに</span></div></div><div class="card"><span class="cnum">2</span><div><b>プロフィールリンク</b><span>基本的に、公式LINEかメルマガにします</span></div></div><div class="card"><span class="cnum">3</span><div><b>趣味・関心</b><span>自分の関連ジャンルを追加します</span></div></div><div class="card"><span class="cnum">4</span><div><b>ユーザーネーム</b><span>サジェストワードを入れ、検索で見つかりやすくします</span></div></div></div>
+<h3 id="c5-3" data-sub="プロフィール文の3行構成">プロフィール文の3行構成</h3>
+<ol class="flow"><li>1行目　約束（STEP1で作った1文）</li><li>2行目　根拠（実際にある実績・経験だけ）</li><li>3行目　フォローで得られるもの（毎日の投稿、無料プレゼント）</li></ol>
+<aside class="callout"><div class="co-label">【ワンポイント】</div><p>プロフィール文は、Claudeに作らせればOKです</p></aside>
+<button class="next" type="button" data-go="c6"><span>次の章 ▶</span><b>STEP3　リーチを増やし、伸びない時は原因を切り分ける</b></button>
+</section>
+<section class="chap" id="c6" data-title="STEP3　リーチを増やし、伸びない時は原因を切り分ける">
+<header class="chead"><span class="eyebrow">CHAPTER 06</span><h2>STEP3　リーチを増やし、伸びない時は原因を切り分ける</h2></header>
+<p>この内容もアプリ化して、ワンタップで投稿を作れるようにする予定です。</p>
+<h3 id="c6-1" data-sub="リサーチはClaudeに任せる">リサーチはClaudeに任せる</h3>
+<p>たとえば、こんな指示を出すだけです。</p>
+<aside class="callout"><div class="co-label">【Claudeへの指示例】</div><p>Threadsのメンタル系でバズっている投稿の構成とフックを100個リサーチして、スプレッドシートに分かりやすくまとめてください</p></aside>
+<p>これで、整理された100個のリストが手に入ります。</p>
+<h3 id="c6-2" data-sub="伸びる構成に、自分の人格を読み込ませる">伸びる構成に、自分の人格を読み込ませる</h3>
+<p>自分の過去投稿や、参考にしたい人の投稿を複数ピックアップしてAIに読み込ませ、オリジナルの文体に仕上げる方法がおすすめです。</p>
+<aside class="callout"><div class="co-label">【ファインチューニングとは】</div><p>完成済みのAIモデルに自分専用のデータを追加で学習させ、「特定の用途に強いモデル」へ作り変える作業です</p></aside>
+<h3 id="c6-3" data-sub="プロンプトとの違い">プロンプトとの違い</h3>
+<div class="tbl"><table><tr><th>方法</th><th>中身</th><th>特徴</th></tr><tr><td>プロンプト（指示文）</td><td>毎回「こういう口調で書いて」と指示書を渡す</td><td>モデル自体は変わらず、手軽にすぐ試せる</td></tr><tr><td>ファインチューニング</td><td>モデルの中身そのものを書き換える</td><td>指示しなくても最初からその口調や判断基準で動く。ただし、学習用データの準備に手間がかかる</td></tr></table></div>
+<p>Claudeのチャットで過去投稿を読み込ませるやり方は、厳密にはプロンプト側の方法です。</p>
+<p>プロジェクトやスキルに投稿をまとめて入れておけば、ファインチューニングに近い効果を、手軽に得られます。</p>
+<h3 id="c6-4" data-sub="リーチの考え方">リーチの考え方</h3>
+<div class="cards"><div class="card"><span class="cnum">1</span><div><b>軸はタップ数</b><span>アイコンのタップと、コメント欄の詳細タップを増やします</span></div></div><div class="card"><span class="cnum">2</span><div><b>続きが気になる時にタップされる</b><span>投稿だけでは結論が分からない、答えが別の場所にある、自分に当てはまるか確かめたくなる、といった状態です</span></div></div><div class="card"><span class="cnum">3</span><div><b>日を変えて2〜3回試す</b><span>同じ型でも、投稿する日や時間帯で結果は変わります。一度で型を捨てないでください</span></div></div></div>
+<h3 id="c6-5" data-sub="投稿の型7つ">投稿の型7つ</h3>
+<div class="cards"><div class="card"><span class="cnum">1</span><div><b>需要確認ポスト</b><span>「この悩みを解決する資料、欲しい人いますか」と聞きます。いつもらえるか分からないので、フォローしておきたくなります</span></div></div><div class="card"><span class="cnum">2</span><div><b>特典配布ポスト</b><span>需要確認のあと、実際に配ります。コメントを合図に、プロフィールの公式LINEから受け取ってもらいます</span></div></div><div class="card"><span class="cnum">3</span><div><b>過去投稿の反響を伝えるポスト</b><span>前の投稿の反響を伝え、その投稿へ誘導します</span></div></div><div class="card"><span class="cnum">4</span><div><b>裏技・暴露ポスト</b><span>「こんな方法があった」と興味を引きます。内容は、自分で試したものだけにします</span></div></div><div class="card"><span class="cnum">5</span><div><b>まとめ・手順ポスト</b><span>やり方を手順でまとめ、続きはコメント欄へ置きます</span></div></div><div class="card"><span class="cnum">6</span><div><b>トレンドポスト</b><span>話題のニュースを、自分の分野の目線で語ります</span></div></div><div class="card"><span class="cnum">7</span><div><b>呼びかけ・共感ポスト</b><span>「こういう人いますか」と呼びかけ、反応した人にターゲットを絞ります</span></div></div></div>
+<h3 id="c6-6" data-sub="上級編の4つ（余裕が出てから）">上級編の4つ（余裕が出てから）</h3>
+<p>上級編は、限定配布の動画で解説しています。欲しい方だけにキーワードを渡します。</p>
+<aside class="callout"><div class="co-label">【キーワード】</div><p>認知獲得</p></aside>
+<p>その代わり、動画を見た人は、掲示板に感想を書いてください。</p>
+<ol class="flow"><li>○○マーケティング　特典配布後に、感想や結果報告を投稿してもらう</li><li>○○配布　無料で使えるツールを配る</li><li>○○ストーリー　本編の周辺の話を、別投稿で展開する</li><li>3:4の○○または○○を、複数枚で見せる</li></ol>
+<button class="next" type="button" data-go="c7"><span>次の章 ▶</span><b>STEP4　リードを集めて育てる</b></button>
+</section>
+<section class="chap" id="c7" data-title="STEP4　リードを集めて育てる">
+<header class="chead"><span class="eyebrow">CHAPTER 07</span><h2>STEP4　リードを集めて育てる</h2></header>
+<h3 id="c7-1" data-sub="リーチとリードの違い">リーチとリードの違い</h3>
+<div class="cards"><div class="card"><span class="cnum s">リーチ</span><div><b>認知を増やすこと</b><span>数字でいえば、閲覧数やインプレッション</span></div></div><div class="card"><span class="cnum s">リード</span><div><b>「あなたの話の続きをもっと聞きたい」と思ってくれた見込み客</b><span>数字でいえば、LINE登録者数やフォロー率</span></div></div></div>
+<p class="big">リーチだけを追っても、<mark class="mk">売上がついてこなければ</mark>ビジネスになりません</p>
+<h3 id="c7-2" data-sub="教育の3つの考え方">教育の3つの考え方</h3>
+<div class="cards"><div class="card"><span class="cnum">1</span><div><b>不の解消</b><span>相手の不満・不便を特定し、その解決策を届けます</span></div></div><div class="card"><span class="cnum">2</span><div><b>フリー戦略</b><span>無料で、競合より濃い内容を渡します</span></div></div><div class="card"><span class="cnum">3</span><div><b>顧客グレード</b><span>見込み客の理解度に合わせて、内容のレベルを変えます</span></div></div></div>
+<aside class="callout"><div class="co-label">【ポイント】</div><p>テクニックより、コンテンツ力に力を注ぎましょう。すぐ成果が出る特典や、濃い特典を渡すほうが、結果への近道です</p></aside>
+<h3 id="c7-3" data-sub="育てる場所は2パターン">育てる場所は2パターン</h3>
+<div class="tbl"><table><tr><th>場所</th><th>中身</th><th>向いている人</th></tr><tr><td>Threads内で育てる</td><td>複数枚画像などで、投稿の中で価値を渡す</td><td>すでに投稿が伸びている人</td></tr><tr><td>外部で育てる</td><td>無料プレゼントで公式LINEに登録してもらい、自分の場所で教育する</td><td><mark class="mk">最短で売上につなげたい人（今日の配信のメイン）</mark></td></tr></table></div>
+<button class="next" type="button" data-go="c8"><span>次の章 ▶</span><b>STEP5　集客しながら商品を作る</b></button>
+</section>
+<section class="chap" id="c8" data-title="STEP5　集客しながら商品を作る">
+<header class="chead"><span class="eyebrow">CHAPTER 08</span><h2>STEP5　集客しながら商品を作る</h2></header>
+<h3 id="c8-1" data-sub="商品はClaudeに作らせる">商品はClaudeに作らせる</h3>
+<p>商品づくりでは、次の3つを意識して、Claudeに作らせます。</p>
+<ol class="flow"><li>ライバルと被らない内容に</li><li>変わった切り口で</li><li>緊急性を高める</li></ol>
+<h3 id="c8-2" data-sub="商品づくりのポイント">商品づくりのポイント</h3>
+<div class="cards"><div class="card"><span class="cnum">1</span><div><b>先に作り切らない</b><span>需要はトレンドで変わるので、反応を確かめてから完成させます</span></div></div><div class="card"><span class="cnum">2</span><div><b>商品は約束したギャップの埋め方</b><span>読み終えた人が約束の地点にたどり着けるかで、良し悪しが決まります</span></div></div><div class="card"><span class="cnum">3</span><div><b>必要ないものは削る</b><span>約束の地点に必要ないものは、価値のある知識でも削ります</span></div></div></div>
+<h3 id="c8-3" data-sub="販売場所の選び方">販売場所の選び方</h3>
+<p>基本は、<mark class="mk">note</mark>です。</p>
+<p>無料記事で信頼を貯め、同じアカウントの中で有料記事へつなげられるのが強みです。</p>
+<p>ほかの選択肢は、Tips、Brain、深夜マーケット、MOSH、BOOTHです。</p>
+<aside class="callout"><div class="co-label">【ご注意】</div><p>手数料・規約・掲載できるジャンルは変わることがあるため、出す前に各公式ページで確認してください</p></aside>
+<h3 id="c8-4" data-sub="公式LINEは必ず用意">公式LINEは必ず用意</h3>
+<p>商品を販売する時は、必ず公式LINEを作っておきます。</p>
+<div class="cards"><div class="card"><span class="cnum">1</span><div><b>リッチメニュー</b><span>ChatGPTやGeminiで作れます</span></div></div><div class="card"><span class="cnum">2</span><div><b>自動運用</b><span>AIとつなげれば、公式LINEの自動運用も可能です</span></div></div></div>
+<h3 id="c8-5" data-sub="販売前のローンチ">販売前のローンチ</h3>
+<ol class="flow"><li>需要があることを確認</li><li>1週間前くらいから「こんな商品を作ります」と告知</li><li>3日前くらいに公式LINEで告知</li><li>InstagramとThreadsでも告知</li><li>「○部限定」で希少性を出す</li></ol>
+<h3 id="c8-6" data-sub="販売後は実況しつつ、未購入者に特典を">販売後は実況しつつ、未購入者に特典を</h3>
+<p>今の状況を発信し続けるのがコツです。</p>
+<div class="cards"><div class="card"><span class="cnum">1</span><div><b>反響</b><span>今どのくらい反響があるか</span></div></div><div class="card"><span class="cnum">2</span><div><b>期限</b><span>いつまで買えるか</span></div></div><div class="card"><span class="cnum">3</span><div><b>価格</b><span>今の値段はいくらか</span></div></div></div>
+<h3 id="c8-7" data-sub="購入者のサポートとリニューアル">購入者のサポートとリニューアル</h3>
+<p>購入者を満足させていれば、次の教材も必ず買ってもらえます。</p>
+<h3 id="c8-8" data-sub="この流れを自動化して、くり返す">この流れを自動化して、くり返す</h3>
+<p>ここまでの流れを自動化して、くり返していきます。</p>
+<button class="next" type="button" data-go="c9"><span>次の章 ▶</span><b>補足　単価について</b></button>
+</section>
+<section class="chap" id="c9" data-title="補足　単価について">
+<header class="chead"><span class="eyebrow">CHAPTER 09</span><h2>補足　単価について</h2></header>
+<p>noteだけの低単価より、<mark class="mk">高単価の商品</mark>がおすすめです。高単価の販売場所も、noteでOKです。</p>
+<p>高単価で公式LINEの個別サポートをつける場合も、実はすべてAIでフル運用が可能です。</p>
+<button class="next" type="button" data-go="c10"><span>次の章 ▶</span><b>このあとの時間</b></button>
+</section>
+<section class="chap" id="c10" data-title="このあとの時間">
+<header class="chead"><span class="eyebrow">CHAPTER 10</span><h2>このあとの時間</h2></header>
+<p>ここから先は、ライブでお話しする時間です。</p>
+<div class="cards"><div class="card"><span class="cnum">3</span><div><b>自動化について</b><span>自動化の方法について話します</span></div></div><div class="card"><span class="cnum">4</span><div><b>質問コーナー</b><span>気になることは、ここで聞いてください</span></div></div><div class="card"><span class="cnum">5</span><div><b>フリートーク</b><span>話したい人と直接話す時間です</span></div></div></div>
+</section>
+
+  <div class="end">
+    <button class="tbtn" type="button" id="openToc2">目次を開く</button>
+    <button class="tbtn" type="button" id="toTop2">▲ 最初に戻る</button>
+  </div>
+</main>
+
+<div class="ov" id="ov"></div>
+<aside class="drawer" id="drawer" aria-label="章の一覧" aria-hidden="true">
+  <div class="d-head"><b>【目次】</b><button class="tbtn" type="button" id="closeToc" aria-label="閉じる">閉じる</button></div>
+  <div class="d-body"><ul>
+<li data-ch="c1"><button type="button" class="chb" data-go="c1"><span class="tn">01</span><span class="tt">今日の流れ</span></button></li>
+<li data-ch="c2"><button type="button" class="chb" data-go="c2"><span class="tn">02</span><span class="tt">コミュニティについて</span></button><ul class="subs"><li><button type="button" class="sub" data-go="c2-1">方針</button></li><li><button type="button" class="sub" data-go="c2-2">コミュニティガイドの場所</button></li><li><button type="button" class="sub" data-go="c2-3">商品・サービスの宣伝</button></li><li><button type="button" class="sub" data-go="c2-4">今後のコミュニティ特典</button></li><li><button type="button" class="sub" data-go="c2-5">レオからのお願い</button></li></ul></li>
+<li data-ch="c3"><button type="button" class="chb" data-go="c3"><span class="tn">03</span><span class="tt">Threadsで収益化する5つのステップ</span></button></li>
+<li data-ch="c4"><button type="button" class="chb" data-go="c4"><span class="tn">04</span><span class="tt">STEP1　解決範囲を決める（市場・悩み・約束）</span></button><ul class="subs"><li><button type="button" class="sub" data-go="c4-1">わかりやすい例</button></li><li><button type="button" class="sub" data-go="c4-2">本能ジャンル以外は、時期で需要を読む</button></li><li><button type="button" class="sub" data-go="c4-3">ポイント</button></li></ul></li>
+<li data-ch="c5"><button type="button" class="chb" data-go="c5"><span class="tn">05</span><span class="tt">STEP2　プロフィールを作り、初回の投稿をする</span></button><ul class="subs"><li><button type="button" class="sub" data-go="c5-1">アカウント作成時の注意</button></li><li><button type="button" class="sub" data-go="c5-2">設定のコツ</button></li><li><button type="button" class="sub" data-go="c5-3">プロフィール文の3行構成</button></li></ul></li>
+<li data-ch="c6"><button type="button" class="chb" data-go="c6"><span class="tn">06</span><span class="tt">STEP3　リーチを増やし、伸びない時は原因を切り分ける</span></button><ul class="subs"><li><button type="button" class="sub" data-go="c6-1">リサーチはClaudeに任せる</button></li><li><button type="button" class="sub" data-go="c6-2">伸びる構成に、自分の人格を読み込ませる</button></li><li><button type="button" class="sub" data-go="c6-3">プロンプトとの違い</button></li><li><button type="button" class="sub" data-go="c6-4">リーチの考え方</button></li><li><button type="button" class="sub" data-go="c6-5">投稿の型7つ</button></li><li><button type="button" class="sub" data-go="c6-6">上級編の4つ（余裕が出てから）</button></li></ul></li>
+<li data-ch="c7"><button type="button" class="chb" data-go="c7"><span class="tn">07</span><span class="tt">STEP4　リードを集めて育てる</span></button><ul class="subs"><li><button type="button" class="sub" data-go="c7-1">リーチとリードの違い</button></li><li><button type="button" class="sub" data-go="c7-2">教育の3つの考え方</button></li><li><button type="button" class="sub" data-go="c7-3">育てる場所は2パターン</button></li></ul></li>
+<li data-ch="c8"><button type="button" class="chb" data-go="c8"><span class="tn">08</span><span class="tt">STEP5　集客しながら商品を作る</span></button><ul class="subs"><li><button type="button" class="sub" data-go="c8-1">商品はClaudeに作らせる</button></li><li><button type="button" class="sub" data-go="c8-2">商品づくりのポイント</button></li><li><button type="button" class="sub" data-go="c8-3">販売場所の選び方</button></li><li><button type="button" class="sub" data-go="c8-4">公式LINEは必ず用意</button></li><li><button type="button" class="sub" data-go="c8-5">販売前のローンチ</button></li><li><button type="button" class="sub" data-go="c8-6">販売後は実況しつつ、未購入者に特典を</button></li><li><button type="button" class="sub" data-go="c8-7">購入者のサポートとリニューアル</button></li><li><button type="button" class="sub" data-go="c8-8">この流れを自動化して、くり返す</button></li></ul></li>
+<li data-ch="c9"><button type="button" class="chb" data-go="c9"><span class="tn">09</span><span class="tt">補足　単価について</span></button></li>
+<li data-ch="c10"><button type="button" class="chb" data-go="c10"><span class="tn">10</span><span class="tt">このあとの時間</span></button></li>
+  </ul></div>
+</aside>
+
+<button class="fab" type="button" id="fab" aria-label="ページの先頭へ"><svg viewBox="0 0 20 20"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"/></svg></button>
+<div class="resume" id="resume" role="status"><p id="resumeTxt"></p><div><button type="button" id="resumeNo">最初から読む</button><button type="button" class="pri" id="resumeYes">続きから読む</button></div></div>
+
+<script>
+(function(){
+  var MIN=8;
+  var root=document.documentElement;
+  var $=function(id){return document.getElementById(id)};
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+
+  /* font size */
+  var sizes=[14.5,16.5,18.5,20.5];var si=1;
+  var ss=parseInt(store('cs-fs'),10);if(ss>=0&&ss<sizes.length)si=ss;
+  function applyFs(){root.style.setProperty('--fs',sizes[si]+'px');store('cs-fs',String(si))}
+  applyFs();
+  $('fsDown').addEventListener('click',function(){if(si>0){si--;applyFs()}});
+  $('fsUp').addEventListener('click',function(){if(si<sizes.length-1){si++;applyFs()}});
+
+  /* header height */
+  var top=$('top');
+  function setHH(){root.style.setProperty('--hh',top.offsetHeight+'px')}
+  setHH();window.addEventListener('resize',setHH);
+
+  /* smooth jump */
+  function go(id){
+    var el=$(id);if(!el)return;
+    closeDrawer();
+    var sat=parseFloat(getComputedStyle(root).paddingTop)||0;
+    var y=el.getBoundingClientRect().top+window.pageYOffset-top.offsetHeight-sat-6;
+    window.scrollTo({top:Math.max(0,y),behavior:reduce?'auto':'smooth'});
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('[data-go]');
+    if(b){go(b.getAttribute('data-go'))}
+  });
+
+  /* drawer */
+  var drawer=$('drawer'),ov=$('ov');
+  function openDrawer(){drawer.classList.add('on');ov.classList.add('on');drawer.setAttribute('aria-hidden','false');
+    var a=drawer.querySelector('li.active');if(a&&a.scrollIntoView){a.scrollIntoView({block:'center'})}}
+  function closeDrawer(){drawer.classList.remove('on');ov.classList.remove('on');drawer.setAttribute('aria-hidden','true')}
+  $('openToc').addEventListener('click',openDrawer);
+  $('openToc2').addEventListener('click',openDrawer);
+  $('closeToc').addEventListener('click',closeDrawer);
+  ov.addEventListener('click',closeDrawer);
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDrawer()});
+  function toTop(){window.scrollTo({top:0,behavior:reduce?'auto':'smooth'})}
+  $('fab').addEventListener('click',toTop);
+  $('toTop2').addEventListener('click',toTop);
+
+  /* scroll spy + progress */
+  var chaps=[].slice.call(document.querySelectorAll('.chap'));
+  var lis=[].slice.call(document.querySelectorAll('#drawer li[data-ch]'));
+  var barFill=$('barFill'),nowTitle=$('nowTitle'),nowSub=$('nowSub'),fab=$('fab');
+  var lastIdx=-2,ticking=false,saveT=null;
+  function curIndex(){
+    var line=top.offsetHeight+80,idx=-1;
+    for(var i=0;i<chaps.length;i++){if(chaps[i].getBoundingClientRect().top<=line)idx=i;else break}
+    return idx;
+  }
+  function update(){
+    ticking=false;
+    var y=window.pageYOffset,max=Math.max(1,document.documentElement.scrollHeight-window.innerHeight);
+    var p=Math.min(1,Math.max(0,y/max));
+    barFill.style.transform='scaleX('+p.toFixed(4)+')';
+    var rem=Math.max(0,Math.ceil(MIN*(1-p)));
+    var idx=curIndex();
+    nowSub.textContent=(idx>=0?'第'+(idx+1)+'章・':'')+Math.round(p*100)+'%・'+(rem>0?'残り約'+rem+'分':'読了');
+    if(idx!==lastIdx){
+      lastIdx=idx;
+      nowTitle.textContent=idx>=0?chaps[idx].getAttribute('data-title'):'Threadsで収益化する流れ';
+      lis.forEach(function(li,i){li.classList.toggle('active',i===idx)});
+    }
+    fab.classList.toggle('on',y>700);
+    clearTimeout(saveT);saveT=setTimeout(function(){store('cs6-pos',String(Math.round(y)))},400);
+  }
+  window.addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(update)}},{passive:true});
+  window.addEventListener('resize',update);
+  update();
+
+  /* marker draw-in (visible at rest; only off-screen ones animate in) */
+  var mks=[].slice.call(document.querySelectorAll('.mk'));
+  if('IntersectionObserver' in window&&!reduce){
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(en){if(en.isIntersecting){en.target.classList.remove('pend');io.unobserve(en.target)}});
+    },{threshold:0.6});
+    mks.forEach(function(m){if(m.getBoundingClientRect().top>window.innerHeight){m.classList.add('pend');io.observe(m)}});
+  }
+
+  /* resume reading */
+  var saved=parseInt(store('cs6-pos'),10);
+  if(saved>900&&window.pageYOffset<200){
+    var ci=-1;
+    for(var i=0;i<chaps.length;i++){if(chaps[i].getBoundingClientRect().top+window.pageYOffset<=saved+top.offsetHeight+80)ci=i}
+    var r=$('resume');
+    $('resumeTxt').textContent='前回は'+(ci>=0?'第'+(ci+1)+'章「'+chaps[ci].getAttribute('data-title')+'」':'途中')+'まで読んでいました。';
+    setTimeout(function(){r.classList.add('on')},500);
+    var hide=function(){r.classList.remove('on')};
+    var hT=setTimeout(hide,12000);
+    $('resumeYes').addEventListener('click',function(){clearTimeout(hT);hide();window.scrollTo({top:saved,behavior:reduce?'auto':'smooth'})});
+    $('resumeNo').addEventListener('click',function(){clearTimeout(hT);hide()});
+  }
+})();
+</script>
+
+</body>
+</html>
